@@ -1,4 +1,4 @@
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { inspectPort, isSystemPid } from './inspector.js';
 
 function sleep(ms) {
@@ -6,14 +6,15 @@ function sleep(ms) {
 }
 
 export function killPid(pid, { force = false } = {}) {
-  if (isSystemPid(pid)) {
-    throw new Error(`Refusing to terminate protected system process (PID ${pid}).`);
+  const safePid = Number(pid);
+  if (!Number.isInteger(safePid) || isSystemPid(safePid)) {
+    throw new Error(`Refusing to terminate protected or invalid process (PID ${pid}).`);
   }
 
   if (process.platform === 'win32') {
-    const flag = force ? '/F /T' : '';
+    const args = force ? ['/F', '/T', '/PID', String(safePid)] : ['/PID', String(safePid)];
     try {
-      execSync(`taskkill ${flag} /PID ${pid}`, { stdio: ['pipe', 'pipe', 'pipe'] });
+      execFileSync('taskkill', args, { stdio: ['pipe', 'pipe', 'pipe'] });
       return { success: true };
     } catch (err) {
       const stderr = err.stderr ? err.stderr.toString() : '';
@@ -21,13 +22,13 @@ export function killPid(pid, { force = false } = {}) {
         return {
           success: false,
           permissionDenied: true,
-          error: `Access denied. Administrator privileges required to terminate PID ${pid}.`,
+          error: `Access denied. Administrator privileges required to terminate PID ${safePid}.`,
         };
       }
 
       if (!force) {
         try {
-          execSync(`taskkill /F /T /PID ${pid}`, { stdio: ['pipe', 'pipe', 'pipe'] });
+          execFileSync('taskkill', ['/F', '/T', '/PID', String(safePid)], { stdio: ['pipe', 'pipe', 'pipe'] });
           return { success: true };
         } catch (forceErr) {
           const forceStderr = forceErr.stderr ? forceErr.stderr.toString() : '';
@@ -35,7 +36,7 @@ export function killPid(pid, { force = false } = {}) {
             return {
               success: false,
               permissionDenied: true,
-              error: `Access denied. Administrator privileges required to terminate PID ${pid}.`,
+              error: `Access denied. Administrator privileges required to terminate PID ${safePid}.`,
             };
           }
         }
@@ -77,7 +78,7 @@ export function killPid(pid, { force = false } = {}) {
 }
 
 export async function freePort(port, options = {}) {
-  const { force = false, dryRun = false, timeoutMs = 3500 } = options;
+  const { force = false, dryRun = false, timeoutMs = 10000 } = options;
 
   const info = inspectPort(port);
   if (!info.occupied) {
@@ -126,7 +127,9 @@ export async function freePort(port, options = {}) {
   }
 
   const intervalMs = 150;
-  while (Date.now() - startTime < timeoutMs) {
+  let attempts = 0;
+  while (Date.now() - startTime < timeoutMs || attempts < 2) {
+    attempts++;
     await sleep(intervalMs);
     const check = inspectPort(port);
     if (!check.occupied) {

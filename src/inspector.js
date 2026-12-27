@@ -1,4 +1,4 @@
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { formatBytes } from './formatter.js';
 
 export function validatePort(port) {
@@ -10,7 +10,8 @@ export function validatePort(port) {
 }
 
 export function isSystemPid(pid) {
-  if (pid <= 0) return true;
+  if (!Number.isInteger(pid) || pid <= 0) return true;
+  if (pid === process.pid) return true;
   if (process.platform === 'win32' && (pid === 0 || pid === 4)) return true;
   if (process.platform !== 'win32' && pid === 1) return true;
   return false;
@@ -18,7 +19,7 @@ export function isSystemPid(pid) {
 
 export function getListeningPortsWindows() {
   try {
-    const output = execSync('netstat -ano', { encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] });
+    const output = execFileSync('netstat', ['-ano'], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] });
     const lines = output.split('\n');
     const portMap = new Map();
 
@@ -64,7 +65,7 @@ export function getListeningPortsWindows() {
 export function getListeningPortsUnix() {
   const portMap = new Map();
   try {
-    const output = execSync('lsof -iTCP -sTCP:LISTEN -P -n -F pTcn', {
+    const output = execFileSync('lsof', ['-iTCP', '-sTCP:LISTEN', '-P', '-n', '-F', 'pTcn'], {
       encoding: 'utf8',
       stdio: ['pipe', 'pipe', 'ignore'],
     });
@@ -98,7 +99,7 @@ export function getListeningPortsUnix() {
     }
   } catch {
     try {
-      const ssOutput = execSync('ss -tulpn', { encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] });
+      const ssOutput = execFileSync('ss', ['-tulpn'], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] });
       for (const rawLine of ssOutput.split('\n')) {
         const line = rawLine.trim();
         if (!line.startsWith('LISTEN')) continue;
@@ -146,7 +147,11 @@ export function getProcessDetailsWindows(pid) {
   }
 
   try {
-    const csv = execSync(`tasklist /FO CSV /NH /FI "PID eq ${pid}"`, {
+    const safePid = Number(pid);
+    if (!Number.isInteger(safePid) || safePid <= 0) {
+      return { processName: 'Unknown', path: '', memoryBytes: 0, memoryFormatted: '-' };
+    }
+    const csv = execFileSync('tasklist', ['/FO', 'CSV', '/NH', '/FI', `PID eq ${safePid}`], {
       encoding: 'utf8',
       stdio: ['pipe', 'pipe', 'ignore'],
     });
@@ -179,7 +184,11 @@ export function getProcessDetailsUnix(pid) {
   }
 
   try {
-    const output = execSync(`ps -p ${pid} -o comm=,rss=,args=`, {
+    const safePid = Number(pid);
+    if (!Number.isInteger(safePid) || safePid <= 0) {
+      return { processName: 'Unknown', path: '', memoryBytes: 0, memoryFormatted: '-' };
+    }
+    const output = execFileSync('ps', ['-p', String(safePid), '-o', 'comm=,rss=,args='], {
       encoding: 'utf8',
       stdio: ['pipe', 'pipe', 'ignore'],
     });

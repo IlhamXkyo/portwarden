@@ -1,4 +1,4 @@
-import { inspectPorts } from './inspector.js';
+import { getAllListeningPorts, getProcessDetails, isSystemPid } from './inspector.js';
 import { freePorts } from './killer.js';
 
 export const DEV_PORT_CATALOG = [
@@ -29,14 +29,27 @@ export function scanDevPorts({ includeDatabases = true } = {}) {
     .filter((item) => includeDatabases || item.category === 'web')
     .map((item) => item.port);
 
-  const inspected = inspectPorts(targetPorts);
+  const listening = getAllListeningPorts();
 
-  return inspected
-    .filter((info) => info.occupied)
-    .map((info) => {
-      const meta = getDevPortMetadata(info.port);
+  return targetPorts
+    .filter((port) => listening.has(port))
+    .map((port) => {
+      const entry = listening.get(port);
+      const proc = getProcessDetails(entry.pid);
+      const meta = getDevPortMetadata(port);
       return {
-        ...info,
+        port,
+        occupied: true,
+        pid: entry.pid,
+        processName: proc.processName || entry.processName || 'Unknown',
+        commandLine: proc.commandLine || '',
+        path: proc.path || '',
+        memoryBytes: proc.memoryBytes || 0,
+        memoryFormatted: proc.memoryFormatted || '-',
+        protocol: entry.protocol || 'TCP',
+        localAddress: entry.localAddress || '0.0.0.0',
+        state: entry.state || 'LISTENING',
+        isSystemProcess: isSystemPid(entry.pid),
         devLabel: meta ? meta.label : 'Custom Service',
         category: meta ? meta.category : 'web',
       };

@@ -1,4 +1,4 @@
-# Portwarden 🛡️
+# Portwarden
 
 > Developer Port Collision Inspector, Zombie Process Terminator, and Port Sentinel.
 
@@ -29,26 +29,20 @@ Error: listen EADDRINUSE: address already in use :::3000
 
 ## Quick Start
 
-Run instantly without global installation using `npx`:
+Run directly from a local clone or GitHub install:
 
 ```bash
-# Inspect port 3000 (shows PID, process name, memory, and address)
-npx portwarden 3000
-
-# Terminate whatever is on port 3000 and verify it is released
-npx portwarden free 3000
-
-# Scan active common development servers (Next, Vite, Django, Postgres, etc.)
-npx portwarden dev
-
-# Sweep and terminate all lingering dev servers with confirmation
-npx portwarden sweep
+git clone https://github.com/IlhamXkyo/portwarden.git
+cd portwarden
+node bin/portwarden.js 3000
+node bin/portwarden.js free 3000
+node bin/portwarden.js dev
 ```
 
-Or install globally:
+Or install globally from GitHub:
 
 ```bash
-npm install -g portwarden
+npm install -g github:IlhamXkyo/portwarden
 ```
 
 ---
@@ -201,6 +195,15 @@ Portwarden includes automated unit and integration tests using Node's built-in t
 ```bash
 npm test
 ```
+
+---
+
+## Limitations
+
+- Port inspection relies on OS-native tools (`netstat`/`tasklist`/`taskkill` on Windows, `lsof`/`ss`/`ps` on macOS/Linux).
+- Terminating processes owned by other users or elevated services requires Administrator/sudo privileges.
+- Windows `netstat -ano` polling may take several seconds under heavy system load; adjust `timeoutMs` when calling `freePort()` programmatically.
+- The package is installed from GitHub (`github:IlhamXkyo/portwarden`) rather than the public npm registry.
 
 ---
 
